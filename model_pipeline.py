@@ -1,8 +1,22 @@
 import numpy as np
 import pandas as pd
+import mlflow
+import mlflow.sklearn
 
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.model_selection import train_test_split
+
+# ============================================================
+# CONFIGURATION MLFLOW
+# ============================================================
+
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+mlflow.set_experiment("readmission_prediction")
+
+
+# ============================================================
+# PREPARATION DES DONNEES
+# ============================================================
 
 
 def prepare_data(data_path):
@@ -64,26 +78,62 @@ def prepare_data(data_path):
 
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
+
     print("\n=== DATA PREPARATION ===")
     print("X_train shape :", X_train_scaled.shape)
     print("X_test shape  :", X_test_scaled.shape)
     print("y_train shape :", y_train.shape)
     print("y_test shape  :", y_test.shape)
     print("Préparation des données terminée.")
+
     return (X_train_scaled, X_test_scaled, y_train, y_test, scaler)
 
 
+# ============================================================
+# ENTRAINEMENT DU MODELE
+# ============================================================
+
+
 def train_model(X_train, y_train):
+
     from sklearn.ensemble import RandomForestClassifier
 
-    model = RandomForestClassifier(n_estimators=100, random_state=42)
+    n_estimators = 50
+    random_state = 42
 
-    model.fit(X_train, y_train)
-    print("\n✅ ENTRAÎNEMENT DU MODÈLE TERMINÉ AVEC SUCCÈS !")
+    model = RandomForestClassifier(n_estimators=n_estimators, random_state=random_state)
+
+    with mlflow.start_run(run_name="RandomForest_Training"):
+
+        # Paramètres
+        mlflow.log_param("model_type", "RandomForestClassifier")
+
+        mlflow.log_param("n_estimators", n_estimators)
+
+        mlflow.log_param("random_state", random_state)
+
+        # Entraînement
+        model.fit(X_train, y_train)
+
+        # Enregistrement du modèle
+        mlflow.sklearn.log_model(
+            model, name="readmission_model", serialization_format="cloudpickle"
+        )
+
+        print("\n✅ ENTRAÎNEMENT DU MODÈLE TERMINÉ AVEC SUCCÈS !")
+
+        print("✅ Modèle enregistré dans MLflow.")
+
     return model
 
 
+# ============================================================
+# EVALUATION DU MODELE
+# ============================================================
+
+
 def evaluate_model(model, X_test, y_test):
+
     from sklearn.metrics import accuracy_score, classification_report
 
     y_pred = model.predict(X_test)
@@ -91,23 +141,45 @@ def evaluate_model(model, X_test, y_test):
     accuracy = accuracy_score(y_test, y_pred)
 
     print("Accuracy :", accuracy)
+
     print("\nClassification Report :")
     print(classification_report(y_test, y_pred))
+
+    with mlflow.start_run(run_name="RandomForest_Evaluation"):
+
+        # Métrique principale
+        mlflow.log_metric("accuracy", accuracy)
+
+        print("✅ Accuracy enregistrée dans MLflow.")
 
     return accuracy
 
 
+# ============================================================
+# SAUVEGARDE DU MODELE
+# ============================================================
+
+
 def save_model(model, path):
+
     import joblib
 
     joblib.dump(model, path)
+
     print("Modèle sauvegardé :", path)
 
 
+# ============================================================
+# CHARGEMENT DU MODELE
+# ============================================================
+
+
 def load_model(path):
+
     import joblib
 
     model = joblib.load(path)
+
     print("Modèle chargé :", path)
 
     return model
