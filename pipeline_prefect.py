@@ -77,6 +77,26 @@ def unit_tests_task():
     subprocess.run(["pytest", "test_model_pipeline.py", "-v"], check=True)
 
 
+@task(name="start-api")
+def api_task():
+    import subprocess
+    import sys
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ],
+        check=True,
+    )
+
+
 # ============================================================
 # FLOWS
 # ============================================================
@@ -112,6 +132,11 @@ def evaluate_flow():
     evaluate_model_task()
 
 
+@flow(name="api")
+def api_flow():
+    api_task()
+
+
 @flow(name="all")
 def all_flow():
 
@@ -143,7 +168,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
-        "--flow", choices=["all", "install", "clean", "code", "evaluate"], required=True
+        "--flow",
+        choices=["all", "install", "clean", "code", "evaluate", "api"],
+        required=True,
     )
 
     args = parser.parse_args()
@@ -162,3 +189,5 @@ if __name__ == "__main__":
 
     elif args.flow == "evaluate":
         evaluate_flow()
+    elif args.flow == "api":
+        api_flow()
